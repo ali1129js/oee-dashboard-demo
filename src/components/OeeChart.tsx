@@ -11,6 +11,10 @@ import { SHIFT_END_MIN, SHIFT_START_MIN, type OeePunkt } from "@/lib/types";
 import { formatUhrzeit } from "@/lib/zeit";
 import { colors, type ThemeName } from "@/theme/colors";
 
+function formatOee(value: number): string {
+  return Number.isFinite(value) ? value.toFixed(1) : String(value);
+}
+
 type Props = {
   data: OeePunkt[];
   theme: ThemeName;
@@ -82,6 +86,23 @@ export function OeeChart({
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <table className="sr-only">
+        <caption>OEE über die Schicht als Tabelle</caption>
+        <thead>
+          <tr>
+            <th scope="col">Uhrzeit</th>
+            <th scope="col">OEE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((p) => (
+            <tr key={p.minute}>
+              <th scope="row">{formatUhrzeit(p.minute)}</th>
+              <td>{formatOee(p.oee)} %</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }
