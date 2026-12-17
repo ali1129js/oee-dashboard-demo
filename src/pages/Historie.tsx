@@ -1,10 +1,21 @@
 import { useMemo, useState } from "react";
+import { Planstillstand } from "@/components/Planstillstand";
+import { useAbruf } from "@/hooks/useAbruf";
+import { LAST_KW_STANDARD } from "@/lib/einstellungen";
+import {
+  energiekostenEur,
+  formatEur,
+  ladeFeiertage,
+  ladePreise,
+  mittelPreis,
+  type Bundesland,
+} from "@/lib/marktdaten";
 import { KpiKachel } from "@/components/KpiKachel";
 import { OeeChart } from "@/components/OeeChart";
 import { SimBanner } from "@/components/SimBanner";
 import { Stillstandsgruende } from "@/components/Stillstandsgruende";
 import { baueHistorie, type HistorienSchicht } from "@/lib/historie";
-import type { SchichtZiel } from "@/lib/types";
+import { DEMO_DATUM, type SchichtZiel } from "@/lib/types";
 import { alsProzent } from "@/lib/oee";
 import { colors, type ThemeName } from "@/theme/colors";
 import {
@@ -25,22 +36,53 @@ type Props = {
   serie?: HistorienSchicht[];
   seed?: number;
   ziel?: SchichtZiel;
+  bundesland?: Bundesland;
+  lastKw?: number;
 };
 
-export function Historie({ theme, serie, seed, ziel }: Props) {
+export function Historie({
+  theme,
+  serie,
+  seed,
+  ziel,
+  bundesland = "BE",
+  lastKw = LAST_KW_STANDARD,
+}: Props) {
   const historie = useMemo(
     () => serie ?? baueHistorie({ seed, ziel }),
     [serie, seed, ziel]
   );
-  const newestIso = historie.at(-1)?.isoDatum ?? null;
-  const [auswahlIso, setAuswahlIso] = useState<string | null>(newestIso);
+  const von = historie[0]?.isoDatum ?? "";
+  const bis = historie.at(-1)?.isoDatum ?? "";
+  const hatSerie = historie.length > 0;
+  const feiertage = useAbruf(`feiertage.${bundesland}.${von}.${bis}`, () =>
+    hatSerie
+      ? ladeFeiertage(bundesland, von, bis)
+      : Promise.resolve({ ok: true, daten: [] })
+  );
+  const preise = useAbruf(`preise.${von}.${bis}`, () =>
+    hatSerie ? ladePreise(von, bis) : Promise.resolve({ ok: true, daten: [] })
+  );
+  const feiertagsName = new Map<string, string>(
+    feiertage.status === "ok" ? feiertage.daten.map((f) => [f.isoDatum, f.name]) : []
+  );
+  const energieFuer = (s: HistorienSchicht): number | null => {
+    if (preise.status !== "ok") return null;
+    const p = mittelPreis(preise.daten, s.isoDatum, s.plan.startMin, s.plan.endMin);
+    return p === null ? null : energiekostenEur(lastKw, s.snapshot.runMin, p);
+  };
+  const gezaehlt = historie.filter((s) => !feiertagsName.has(s.isoDatum));
+  const newestIso = gezaehlt.at(-1)?.isoDatum ?? null;
+  const [auswahlIso, setAuswahlIso] = useState<string | null>(null);
   const ausgewaehlt =
-    historie.find((s) => s.isoDatum === auswahlIso) ?? historie.at(-1) ?? null;
+    gezaehlt.find((s) => s.isoDatum === auswahlIso) ??
+    gezaehlt.find((s) => s.isoDatum === newestIso) ??
+    null;
   const c = colors[theme];
   const chartData = historie.map((s) => ({
     isoDatum: s.isoDatum,
     datum: s.datum,
-    oee: Math.round(s.kpis.oee * 1000) / 10,
+    oee: feiertagsName.has(s.isoDatum) ? null : Math.round(s.kpis.oee * 1000) / 10,
   }));
 
   return (
@@ -125,6 +167,7 @@ export function Historie({ theme, serie, seed, ziel }: Props) {
                     <th scope="col">Qualität</th>
                     <th scope="col">OEE</th>
                     <th scope="col">Stück</th>
+                    <th scope="col">Energie (geschätzt)</th>
                     <th scope="col">
                       <span className="sr-only">Kennzahlen öffnen</span>
                     </th>
@@ -132,7 +175,22 @@ export function Historie({ theme, serie, seed, ziel }: Props) {
                 </thead>
                 <tbody>
                   {historie.map((schicht) => {
+                    const feiertag = feiertagsName.get(schicht.isoDatum);
+                    if (feiertag) {
+                      return (
+                        <tr key={schicht.isoDatum} className="is-planned">
+                          <th scope="row">{schicht.datum}</th>
+                          <td colSpan={7}>
+                            Feiertag ({feiertag}): geplanter Stillstand, nicht in der OEE
+                          </td>
+                          <td>
+                            <span className="sr-only">Keine Kennzahlen</span>
+                          </td>
+                        </tr>
+                      );
+                    }
                     const offen = ausgewaehlt?.isoDatum === schicht.isoDatum;
+                    const energie = energieFuer(schicht);
                     return (
                       <tr
                         key={schicht.isoDatum}
@@ -145,6 +203,7 @@ export function Historie({ theme, serie, seed, ziel }: Props) {
                         <td>{alsProzent(schicht.kpis.qualitaet)}%</td>
                         <td>{alsProzent(schicht.kpis.oee)}%</td>
                         <td>{schicht.snapshot.totalUnits}</td>
+                        <td>{energie === null ? "–" : formatEur(energie)}</td>
                         <td>
                           <button
                             type="button"
@@ -164,6 +223,28 @@ export function Historie({ theme, serie, seed, ziel }: Props) {
           </section>
         </>
       )}
+
+      {hatSerie && feiertage.status === "fehler" ? (
+        <p className="muted" role="status">
+          Feiertage nicht verfügbar
+        </p>
+      ) : null}
+      {hatSerie && preise.status === "fehler" ? (
+        <p className="muted" role="status">
+          Marktpreise nicht verfügbar
+        </p>
+      ) : null}
+      <p className="muted small">
+        Energiekosten: echte Day-ahead-Marktpreise (Energy-Charts, Bundesnetzagentur |
+        SMARD.de, CC BY 4.0) mal eine erfundene Anlagenlast von{" "}
+        {lastKw.toLocaleString("de-DE")} kW. Die Linie ist simuliert.
+      </p>
+
+      <Planstillstand
+        bundesland={bundesland}
+        jahr={Number(DEMO_DATUM.slice(-4))}
+        sichtbareTage={historie.map((h) => h.isoDatum)}
+      />
 
       {ausgewaehlt ? <SchichtDetail schicht={ausgewaehlt} theme={theme} /> : null}
     </main>

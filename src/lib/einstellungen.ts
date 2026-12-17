@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BUNDESLAENDER, type Bundesland } from "./marktdaten";
 import { DEMO_SEED, SCHICHT_ZIEL, type SchichtZiel } from "./types";
 
 export const EINSTELLUNGEN_KEY = "oee-dashboard-demo.settings";
@@ -10,7 +11,14 @@ export type Einstellungen = {
   seed: number;
   defaultSpeed: Tempo;
   schichtZiel: SchichtZiel;
+  /** Whose public holidays count as planned downtime. */
+  bundesland: Bundesland;
+  /** Assumed (fictional) electrical load of the line while running, in kW. */
+  lastKw: number;
 };
+
+export const LAST_KW_STANDARD = 180;
+export const LAST_KW_MAX = 5000;
 
 const SchichtZielSchema = z.object({
   verfuegbarkeit: z.number().finite().gte(0).lte(1),
@@ -23,6 +31,9 @@ export const EinstellungenSchema = z.object({
   seed: z.number().int().gte(0).lte(0xffff_ffff),
   defaultSpeed: z.union([z.literal(0), z.literal(1), z.literal(10), z.literal(60)]),
   schichtZiel: SchichtZielSchema,
+  // Older saved settings have no such fields: they get the defaults, nothing is wiped.
+  bundesland: z.enum(BUNDESLAENDER).default("BE"),
+  lastKw: z.number().finite().gt(0).lte(LAST_KW_MAX).default(LAST_KW_STANDARD),
 });
 
 export const DEMO_EINSTELLUNGEN: Einstellungen = {
@@ -34,6 +45,8 @@ export const DEMO_EINSTELLUNGEN: Einstellungen = {
     qualitaet: SCHICHT_ZIEL.qualitaet,
     oee: SCHICHT_ZIEL.oee,
   },
+  bundesland: "BE",
+  lastKw: LAST_KW_STANDARD,
 };
 
 export function parseEinstellungen(input: unknown): Einstellungen | null {
@@ -94,6 +107,8 @@ export type FormularFehler = {
   leistung?: string;
   qualitaet?: string;
   oee?: string;
+  bundesland?: string;
+  lastKw?: string;
 };
 
 export type EinstellungenFormular = {
@@ -103,6 +118,8 @@ export type EinstellungenFormular = {
   leistung: string;
   qualitaet: string;
   oee: string;
+  bundesland: Bundesland;
+  lastKw: string;
 };
 
 export function einstellungenZuFormular(value: Einstellungen): EinstellungenFormular {
@@ -113,6 +130,8 @@ export function einstellungenZuFormular(value: Einstellungen): EinstellungenForm
     leistung: anteilZuProzentfeld(value.schichtZiel.leistung),
     qualitaet: anteilZuProzentfeld(value.schichtZiel.qualitaet),
     oee: anteilZuProzentfeld(value.schichtZiel.oee),
+    bundesland: value.bundesland,
+    lastKw: String(value.lastKw),
   };
 }
 
@@ -131,6 +150,13 @@ export function formularZuEinstellungen(
   const leistung = parseProzentfeld(form.leistung);
   const qualitaet = parseProzentfeld(form.qualitaet);
   const oee = parseProzentfeld(form.oee);
+  if (!(BUNDESLAENDER as readonly string[]).includes(form.bundesland)) {
+    errors.bundesland = "Bitte Berlin oder Brandenburg wählen.";
+  }
+  const lastKw = parseLastKw(form.lastKw);
+  if (lastKw === null) {
+    errors.lastKw = `Bitte eine Zahl größer 0 bis ${LAST_KW_MAX} eingeben.`;
+  }
   if (verfuegbarkeit === null) errors.verfuegbarkeit = PROZENT_FEHLER;
   if (leistung === null) errors.leistung = PROZENT_FEHLER;
   if (qualitaet === null) errors.qualitaet = PROZENT_FEHLER;
@@ -142,6 +168,8 @@ export function formularZuEinstellungen(
     leistung === null ||
     qualitaet === null ||
     oee === null ||
+    lastKw === null ||
+    errors.bundesland ||
     errors.defaultSpeed
   ) {
     return { ok: false, errors };
@@ -152,6 +180,8 @@ export function formularZuEinstellungen(
       seed,
       defaultSpeed: form.defaultSpeed,
       schichtZiel: { verfuegbarkeit, leistung, qualitaet, oee },
+      bundesland: form.bundesland,
+      lastKw,
     },
   };
 }
@@ -177,4 +207,12 @@ function parseProzentfeld(raw: string): number | null {
   const n = Number(trimmed);
   if (!Number.isFinite(n) || n < 0 || n > 100) return null;
   return Math.round(n * 10) / 1000;
+}
+
+function parseLastKw(raw: string): number | null {
+  const trimmed = raw.trim().replace(",", ".");
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || n <= 0 || n > LAST_KW_MAX) return null;
+  return Math.round(n * 10) / 10;
 }

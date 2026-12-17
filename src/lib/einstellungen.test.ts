@@ -62,6 +62,33 @@ describe("loadEinstellungen and saveEinstellungen", () => {
     expect(loadEinstellungen(memoryStore())).toEqual(DEMO_EINSTELLUNGEN);
   });
 
+  it("migrates settings saved before Bundesland and Anlagenlast existed", () => {
+    const alt = {
+      seed: 42,
+      defaultSpeed: 10,
+      schichtZiel: { verfuegbarkeit: 0.85, leistung: 0.8, qualitaet: 0.97, oee: 0.7 },
+    };
+    const geladen = loadEinstellungen(
+      memoryStore({ [EINSTELLUNGEN_KEY]: JSON.stringify(alt) })
+    );
+    expect(geladen.seed).toBe(42);
+    expect(geladen.schichtZiel.oee).toBe(0.7);
+    expect(geladen.bundesland).toBe("BE");
+    expect(geladen.lastKw).toBe(DEMO_EINSTELLUNGEN.lastKw);
+  });
+
+  it("rejects an unknown Bundesland and a zero load", () => {
+    const base = { ...DEMO_EINSTELLUNGEN };
+    expect(parseEinstellungen({ ...base, bundesland: "BY" })).toBeNull();
+    expect(parseEinstellungen({ ...base, lastKw: 0 })).toBeNull();
+    const f = einstellungenZuFormular(DEMO_EINSTELLUNGEN);
+    const r = formularZuEinstellungen({ ...f, lastKw: "abc" });
+    expect(r.ok).toBe(false);
+    const ok = formularZuEinstellungen({ ...f, lastKw: "150,5", bundesland: "BB" });
+    expect(ok.ok && ok.value.lastKw).toBe(150.5);
+    expect(ok.ok && ok.value.bundesland).toBe("BB");
+  });
+
   it("round-trips a valid record", () => {
     const store = memoryStore();
     const next = {
@@ -73,6 +100,8 @@ describe("loadEinstellungen and saveEinstellungen", () => {
         qualitaet: 0.97,
         oee: 0.7,
       },
+      bundesland: "BB" as const,
+      lastKw: 250,
     };
     expect(saveEinstellungen(next, store)).toEqual(next);
     expect(loadEinstellungen(store)).toEqual(next);

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Anlagenstatus } from "@/components/Anlagenstatus";
+import { Energiekosten } from "@/components/Energiekosten";
 import { KpiKachel } from "@/components/KpiKachel";
 import { OeeChart } from "@/components/OeeChart";
 import { SimBanner } from "@/components/SimBanner";
@@ -7,6 +8,7 @@ import { Stillstandsgruende } from "@/components/Stillstandsgruende";
 import { TempoSteuerung } from "@/components/TempoSteuerung";
 import type { Speed } from "@/hooks/useSimulationClock";
 import { buildShiftCsv, downloadCsv, shiftCsvFilename } from "@/lib/csvExport";
+import { LAST_KW_STANDARD } from "@/lib/einstellungen";
 import { buildShiftPlan, snapshotAt } from "@/lib/simulation";
 import {
   DEMO_DATUM,
@@ -27,6 +29,7 @@ type Props = {
   seed?: number;
   ziel?: SchichtZiel;
   schichtId?: SchichtId;
+  lastKw?: number;
 };
 
 export function Uebersicht({
@@ -38,6 +41,7 @@ export function Uebersicht({
   seed = DEMO_SEED,
   ziel,
   schichtId = "frueh",
+  lastKw = LAST_KW_STANDARD,
 }: Props) {
   const plan = useMemo(() => buildShiftPlan(seed, schichtId), [seed, schichtId]);
   const snap = useMemo(() => snapshotAt(plan, nowMin, ziel), [plan, nowMin, ziel]);
@@ -101,6 +105,14 @@ export function Uebersicht({
         schichtLabel={`Schichtzeit: ${formatUhrzeit(plan.startMin)}-${formatUhrzeit(plan.endMin)}, ${schichtNameLang(schichtId)}`}
         startMin={plan.startMin}
         endMin={plan.endMin}
+      />
+
+      <Energiekosten
+        datum={DEMO_DATUM}
+        startMin={plan.startMin}
+        endMin={plan.endMin}
+        laufMin={snap.runMin}
+        lastKw={lastKw}
       />
 
       <div className="lower-grid">

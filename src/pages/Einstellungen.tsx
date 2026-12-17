@@ -10,6 +10,7 @@ import {
   type EinstellungenFormular,
   type FormularFehler,
 } from "@/lib/einstellungen";
+import { BUNDESLAENDER, BUNDESLAND_NAME } from "@/lib/marktdaten";
 
 const TEMPO_LABEL: Record<Speed, string> = {
   0: "Pause",
@@ -172,6 +173,58 @@ export function Einstellungen({ einstellungen, onSave, onReset }: Props) {
             />
           </div>
         </fieldset>
+
+        <fieldset className="einstellungen-field">
+          <legend>Bundesland für Feiertage</legend>
+          <p className="einstellungen-hint">
+            Gesetzliche Feiertage dieses Landes zählen als geplanter Stillstand.
+          </p>
+          <div
+            className="segmented"
+            role="radiogroup"
+            aria-label="Bundesland für Feiertage"
+          >
+            {BUNDESLAENDER.map((value) => (
+              <button
+                key={value}
+                type="button"
+                className="segment"
+                role="radio"
+                aria-checked={form.bundesland === value}
+                onClick={() => updateForm({ ...form, bundesland: value })}
+              >
+                {BUNDESLAND_NAME[value]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="einstellungen-field">
+          <label htmlFor={`${formId}-lastkw`}>Angenommene Anlagenlast (kW)</label>
+          <p className="einstellungen-hint" id={`${formId}-lastkw-hint`}>
+            Erfundener Wert der Demo-Linie, nur für die Schätzung der Energiekosten.
+          </p>
+          <input
+            id={`${formId}-lastkw`}
+            name="lastKw"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={form.lastKw}
+            aria-invalid={Boolean(errors.lastKw)}
+            aria-describedby={
+              errors.lastKw
+                ? `${formId}-lastkw-error ${formId}-lastkw-hint`
+                : `${formId}-lastkw-hint`
+            }
+            onChange={(e) => updateForm({ ...form, lastKw: e.target.value })}
+          />
+          {errors.lastKw ? (
+            <p className="einstellungen-error" id={`${formId}-lastkw-error`} role="alert">
+              {errors.lastKw}
+            </p>
+          ) : null}
+        </div>
 
         <div className="einstellungen-actions">
           <button type="submit" className="btn">

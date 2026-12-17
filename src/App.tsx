@@ -74,6 +74,8 @@ export function App() {
           nowMin={clock.nowMin}
           seed={einstellungen.seed}
           ziel={einstellungen.schichtZiel}
+          bundesland={einstellungen.bundesland}
+          lastKw={einstellungen.lastKw}
         />
       ) : page === "einstellungen" ? (
         <Einstellungen
@@ -91,6 +93,7 @@ export function App() {
           seed={einstellungen.seed}
           ziel={einstellungen.schichtZiel}
           schichtId={schichtId}
+          lastKw={einstellungen.lastKw}
         />
       )}
     </div>

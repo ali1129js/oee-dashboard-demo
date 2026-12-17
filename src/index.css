@@ -742,3 +742,38 @@ input {
     animation: none !important;
   }
 }
+
+/* Energiekosten und geplanter Stillstand (OEE-10) */
+.energie-werte {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+.energie-werte dt {
+  font-size: 0.85rem;
+  color: var(--muted, inherit);
+}
+.energie-werte dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.plan-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 4px 16px;
+}
+.plan-liste li.is-selected {
+  font-weight: 600;
+}
+.plan-datum {
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+.historie-table tr.is-planned td {
+  font-style: italic;
+}
