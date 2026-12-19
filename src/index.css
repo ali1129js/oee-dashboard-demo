@@ -567,6 +567,8 @@ input {
   font-weight: 600;
 }
 .historie-table-wrap {
+  /* Keeps the absolutely positioned .sr-only text inside the scroll box, so it cannot widen the page at 390 px (OEE-14). */
+  position: relative;
   overflow-x: auto;
 }
 .historie-table {

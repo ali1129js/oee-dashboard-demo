@@ -11,7 +11,18 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 
-async function shot(name, { theme, motion = "static", width, height, colorScheme }) {
+async function shot(
+  name,
+  {
+    theme,
+    motion = "static",
+    width,
+    height,
+    colorScheme,
+    page: pageId = "",
+    selector = ".kpi-kachel",
+  }
+) {
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme,
@@ -27,8 +38,8 @@ async function shot(name, { theme, motion = "static", width, height, colorScheme
     },
     [theme, motion]
   );
-  await page.goto(url, { waitUntil: "networkidle" });
-  await page.waitForSelector(".kpi-kachel");
+  await page.goto(pageId ? `${url}#${pageId}` : url, { waitUntil: "networkidle" });
+  await page.waitForSelector(selector);
   await page.waitForTimeout(400);
   const path = `${outDir}/${name}`;
   await page.screenshot({ path, fullPage: true });
@@ -64,6 +75,28 @@ for (const [name, opts] of [
       colorScheme: "light",
     },
   ],
+  // OEE-14: phone width (390 px) for the OEE-10 cards, in all three themes.
+  ...[
+    ["khaki", "light", "khaki"],
+    ["graphite", "dark", "graphite"],
+    ["mitternacht", "dark", "midnight"],
+  ].flatMap(([label, colorScheme, theme]) => [
+    [
+      `uebersicht-${label}-390.png`,
+      { theme, width: 390, height: 844, colorScheme, selector: ".energie-card" },
+    ],
+    [
+      `historie-${label}-390.png`,
+      {
+        theme,
+        width: 390,
+        height: 844,
+        colorScheme,
+        page: "historie",
+        selector: ".planstillstand",
+      },
+    ],
+  ]),
 ]) {
   if (await shot(name, opts)) overflows.push(name);
 }

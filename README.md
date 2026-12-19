@@ -24,6 +24,16 @@ Desktop (1280px), one shot per gloss theme. Motion is off (the default).
 
 ![Übersicht in Mitternacht, the dark plum theme](docs/uebersicht-mitternacht-1280.png)
 
+### Phone (390px)
+
+Checked for horizontal page overflow at 390px in all three themes (OEE-14): the Energiekosten card on Übersicht, and the Energie column and the Geplanter Stillstand list on Historie. The shift table scrolls inside its own box. When the market data cannot be loaded, the Energiekosten card shows its "Marktpreise nicht verfügbar" note, as in these shots.
+
+| Theme       | Übersicht                                                                 | Historie                                                               |
+| ----------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Khaki       | ![Übersicht in Khaki at 390px](docs/uebersicht-khaki-390.png)             | ![Historie in Khaki at 390px](docs/historie-khaki-390.png)             |
+| Graphite    | ![Übersicht in Graphite at 390px](docs/uebersicht-graphite-390.png)       | ![Historie in Graphite at 390px](docs/historie-graphite-390.png)       |
+| Mitternacht | ![Übersicht in Mitternacht at 390px](docs/uebersicht-mitternacht-390.png) | ![Historie in Mitternacht at 390px](docs/historie-mitternacht-390.png) |
+
 ## What it shows
 
 - **Übersicht:** four KPI rings (Verfügbarkeit, Leistung, Qualität, OEE) with a delta vs. the shift target (Schichtziel), OEE over the selected shift (Früh 06:00-14:00, Spät 14:00-22:00, or Nacht 22:00-06:00), stop reasons, and live plant status for Blistermaschine, Kartonierer, and Serialisierung
@@ -44,7 +54,7 @@ npm run dev        # http://localhost:5175
 npm test           # leak guard, then Vitest
 npm run typecheck
 npm run build      # leak guard, then typecheck and Vite build
-npm run shots      # headless Chrome screenshots of the three themes into docs/
+npm run shots      # headless Chrome screenshots of the three themes (1280px and 390px) into docs/
 ```
 
 See [docs/LERNEN.md](docs/LERNEN.md) for a short walk-through of the ideas used in the code.
