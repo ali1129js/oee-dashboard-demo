@@ -35,7 +35,16 @@ const FeiertageSchema = z.array(FeiertagSchema);
 export type Preispunkt = { unixSeconds: number; eurProMwh: number };
 export type Feiertag = { isoDatum: string; name: string };
 
-export type AbrufErgebnis<T> = { ok: true; daten: T } | { ok: false };
+export type AbrufErgebnis<T> =
+  | { ok: true; daten: T; abgerufen: string; neuLadenFehlgeschlagen?: boolean }
+  | { ok: false };
+
+/** Formats an ISO date (YYYY-MM-DD) as dd.mm.yyyy for German UI labels. */
+export function formatAbrufDatum(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  return `${m[3]}.${m[2]}.${m[1]}`;
+}
 
 export type Speicher = Pick<Storage, "getItem" | "setItem">;
 
@@ -157,43 +166,63 @@ async function mitCache<T>(
     speicher?: Speicher;
     jetzt?: Date;
     timeoutMs?: number;
+    cacheUmgehen?: boolean;
   }
 ): Promise<AbrufErgebnis<T>> {
   const speicher = optionen.speicher ?? safeStorage();
   const jetzt = optionen.jetzt ?? new Date();
   const key = `${MARKTDATEN_CACHE_PREFIX}.${schluessel}`;
   const heute = heuteIso(jetzt);
+  let zwischengespeichert: { daten: T; abgerufen: string } | null = null;
   try {
     const raw = speicher?.getItem(key);
     if (raw) {
       const c = CacheSchema.safeParse(JSON.parse(raw));
-      if (c.success && tageZwischen(c.data.abgerufen, heute) < CACHE_TAGE) {
+      if (c.success) {
         const daten = parse(c.data.daten);
-        if (daten) return { ok: true, daten };
+        if (daten) {
+          zwischengespeichert = { daten, abgerufen: c.data.abgerufen };
+          if (
+            !optionen.cacheUmgehen &&
+            tageZwischen(c.data.abgerufen, heute) < CACHE_TAGE
+          ) {
+            return { ok: true, daten, abgerufen: c.data.abgerufen };
+          }
+        }
       }
     }
   } catch {
     /* broken cache entry: fall through and fetch again */
   }
 
+  const fehlgeschlagen = (): AbrufErgebnis<T> =>
+    zwischengespeichert
+      ? {
+          ok: true,
+          daten: zwischengespeichert.daten,
+          abgerufen: zwischengespeichert.abgerufen,
+          neuLadenFehlgeschlagen: true,
+        }
+      : { ok: false };
+
   const fetchFn = optionen.fetchFn ?? globalThis.fetch?.bind(globalThis);
-  if (!fetchFn) return { ok: false };
+  if (!fetchFn) return fehlgeschlagen();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), optionen.timeoutMs ?? ABRUF_TIMEOUT_MS);
   try {
     const res = await fetchFn(url, { signal: ctrl.signal });
-    if (!res.ok) return { ok: false };
+    if (!res.ok) return fehlgeschlagen();
     const json: unknown = await res.json();
     const daten = parse(json);
-    if (!daten) return { ok: false };
+    if (!daten) return fehlgeschlagen();
     try {
       speicher?.setItem(key, JSON.stringify({ abgerufen: heute, daten: json }));
     } catch {
       /* private mode: no cache, still fine */
     }
-    return { ok: true, daten };
+    return { ok: true, daten, abgerufen: heute };
   } catch {
-    return { ok: false };
+    return fehlgeschlagen();
   } finally {
     clearTimeout(timer);
   }

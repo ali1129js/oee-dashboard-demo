@@ -2,6 +2,7 @@ import { useAbruf } from "@/hooks/useAbruf";
 import { formatDeDatum } from "@/lib/historie";
 import {
   BUNDESLAND_NAME,
+  formatAbrufDatum,
   ladeFeiertage,
   type Bundesland,
   type Feiertag,
@@ -21,9 +22,11 @@ function deDatum(iso: string): string {
 }
 
 export function Planstillstand({ bundesland, jahr, sichtbareTage = [] }: Props) {
-  const abruf = useAbruf(`${bundesland}.${jahr}`, () =>
-    ladeFeiertage(bundesland, `${jahr}-01-01`, `${jahr}-12-31`)
+  const abruf = useAbruf(`${bundesland}.${jahr}`, (opt) =>
+    ladeFeiertage(bundesland, `${jahr}-01-01`, `${jahr}-12-31`, opt)
   );
+  const laedt =
+    abruf.status === "laedt" || (abruf.status === "ok" && Boolean(abruf.laedtNeu));
   return (
     <section className="card planstillstand" aria-label="Geplanter Stillstand">
       <header className="card__head">
@@ -53,6 +56,27 @@ export function Planstillstand({ bundesland, jahr, sichtbareTage = [] }: Props) 
           ))}
         </ul>
       )}
+      <div className="marktdaten-meta">
+        <p className="muted small">
+          Quelle: OpenHolidays.
+          {abruf.status === "ok" && abruf.abgerufen
+            ? ` Stand: ${formatAbrufDatum(abruf.abgerufen)}.`
+            : ""}
+        </p>
+        <button
+          type="button"
+          className="btn btn--small"
+          onClick={abruf.neuLaden}
+          disabled={laedt}
+        >
+          Neu laden
+        </button>
+      </div>
+      {abruf.status === "ok" && abruf.neuLadenFehler ? (
+        <p className="muted small" role="status">
+          Neu laden fehlgeschlagen – zwischengespeicherte Daten bleiben aktiv.
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { baueHistorie } from "@/lib/historie";
 import { DEMO_DATUM, DEMO_SEED } from "@/lib/types";
@@ -110,5 +111,119 @@ describe("Übersicht Energiekosten", () => {
     render(<Uebersicht {...props} />);
     expect(await screen.findByText("Marktpreise nicht verfügbar")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Energiekosten/ })).toBeInTheDocument();
+  });
+});
+
+describe("Datenstand und Neu laden (OEE-15)", () => {
+  const props = {
+    nowMin: 13 * 60 + 45,
+    speed: 0 as const,
+    onSpeed: () => undefined,
+    onReset: () => undefined,
+    theme: THEME,
+  };
+
+  it("shows the fetch date next to the energy note and reloads fresh prices bypassing the cache", async () => {
+    const user = userEvent.setup();
+    let call = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        call += 1;
+        const price = call === 1 ? 100 : 150;
+        return {
+          ok: true,
+          json: async () => ({
+            unix_seconds: [Date.UTC(2026, 10, 19, 8, 0) / 1000],
+            price: [price],
+          }),
+        } as unknown as Response;
+      })
+    );
+
+    render(<Uebersicht {...props} lastKw={200} />);
+    const karte = screen.getByLabelText("Energiekosten der Schicht");
+    expect(await within(karte).findByText("20,00 €")).toBeInTheDocument();
+    expect(karte).toHaveTextContent(/Stand: \d{2}\.\d{2}\.\d{4}\./);
+
+    await user.click(within(karte).getByRole("button", { name: "Neu laden" }));
+    // 200 kW * 1 h * 150 EUR/MWh = 30,00 EUR
+    expect(await within(karte).findByText("30,00 €")).toBeInTheDocument();
+    expect(call).toBe(2);
+  });
+
+  it("keeps cached energy data when Neu laden fails", async () => {
+    const user = userEvent.setup();
+    let call = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        call += 1;
+        if (call === 1) {
+          return {
+            ok: true,
+            json: async () => ({
+              unix_seconds: [Date.UTC(2026, 10, 19, 8, 0) / 1000],
+              price: [100],
+            }),
+          } as unknown as Response;
+        }
+        throw new Error("offline");
+      })
+    );
+
+    render(<Uebersicht {...props} lastKw={200} />);
+    const karte = screen.getByLabelText("Energiekosten der Schicht");
+    expect(await within(karte).findByText("20,00 €")).toBeInTheDocument();
+
+    await user.click(within(karte).getByRole("button", { name: "Neu laden" }));
+    expect(
+      await within(karte).findByText(/Neu laden fehlgeschlagen/i)
+    ).toBeInTheDocument();
+    expect(within(karte).getByText("20,00 €")).toBeInTheDocument();
+    expect(call).toBe(2);
+  });
+
+  it("shows fetch dates and reloads holidays on Historie while keeping cached data on failure", async () => {
+    const user = userEvent.setup();
+    let holidayCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("openholidaysapi.org")) {
+          holidayCalls += 1;
+          if (holidayCalls > 2) throw new Error("offline");
+          return {
+            ok: true,
+            json: async () => [
+              {
+                startDate: "2026-11-18",
+                endDate: "2026-11-18",
+                name: [{ language: "DE", text: "Testfeiertag" }],
+              },
+            ],
+          } as unknown as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            unix_seconds: [Date.UTC(2026, 10, 19, 8, 0) / 1000],
+            price: [100],
+          }),
+        } as unknown as Response;
+      })
+    );
+
+    const serie = baueHistorie().slice(-2);
+    render(<Historie theme={THEME} serie={serie} />);
+    const plan = screen.getByLabelText("Geplanter Stillstand");
+    expect(await within(plan).findByText("Testfeiertag")).toBeInTheDocument();
+    expect(plan).toHaveTextContent(/Stand: \d{2}\.\d{2}\.\d{4}\./);
+
+    await user.click(within(plan).getByRole("button", { name: "Neu laden" }));
+    expect(
+      await within(plan).findByText(/Neu laden fehlgeschlagen/i)
+    ).toBeInTheDocument();
+    expect(within(plan).getByText("Testfeiertag")).toBeInTheDocument();
   });
 });

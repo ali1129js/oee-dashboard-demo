@@ -4,6 +4,7 @@ import { useAbruf } from "@/hooks/useAbruf";
 import { LAST_KW_STANDARD } from "@/lib/einstellungen";
 import {
   energiekostenEur,
+  formatAbrufDatum,
   formatEur,
   ladeFeiertage,
   ladePreise,
@@ -55,13 +56,15 @@ export function Historie({
   const von = historie[0]?.isoDatum ?? "";
   const bis = historie.at(-1)?.isoDatum ?? "";
   const hatSerie = historie.length > 0;
-  const feiertage = useAbruf(`feiertage.${bundesland}.${von}.${bis}`, () =>
+  const feiertage = useAbruf(`feiertage.${bundesland}.${von}.${bis}`, (opt) =>
     hatSerie
-      ? ladeFeiertage(bundesland, von, bis)
-      : Promise.resolve({ ok: true, daten: [] })
+      ? ladeFeiertage(bundesland, von, bis, opt)
+      : Promise.resolve({ ok: true, daten: [], abgerufen: "" })
   );
-  const preise = useAbruf(`preise.${von}.${bis}`, () =>
-    hatSerie ? ladePreise(von, bis) : Promise.resolve({ ok: true, daten: [] })
+  const preise = useAbruf(`preise.${von}.${bis}`, (opt) =>
+    hatSerie
+      ? ladePreise(von, bis, opt)
+      : Promise.resolve({ ok: true, daten: [], abgerufen: "" })
   );
   const feiertagsName = new Map<string, string>(
     feiertage.status === "ok" ? feiertage.daten.map((f) => [f.isoDatum, f.name]) : []
@@ -234,11 +237,43 @@ export function Historie({
           Marktpreise nicht verfügbar
         </p>
       ) : null}
-      <p className="muted small">
-        Energiekosten: echte Day-ahead-Marktpreise (Energy-Charts, Bundesnetzagentur |
-        SMARD.de, CC BY 4.0) mal eine erfundene Anlagenlast von{" "}
-        {lastKw.toLocaleString("de-DE")} kW. Die Linie ist simuliert.
-      </p>
+      <div className="marktdaten-meta">
+        <p className="muted small">
+          Energiekosten: echte Day-ahead-Marktpreise (Energy-Charts, Bundesnetzagentur |
+          SMARD.de, CC BY 4.0) mal eine erfundene Anlagenlast von{" "}
+          {lastKw.toLocaleString("de-DE")} kW. Die Linie ist simuliert.
+          {preise.status === "ok" && preise.abgerufen
+            ? ` Preise Stand: ${formatAbrufDatum(preise.abgerufen)}.`
+            : ""}
+          {feiertage.status === "ok" && feiertage.abgerufen
+            ? ` Feiertage Stand: ${formatAbrufDatum(feiertage.abgerufen)}.`
+            : ""}
+        </p>
+        {hatSerie ? (
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={
+              preise.status === "laedt" ||
+              feiertage.status === "laedt" ||
+              (preise.status === "ok" && Boolean(preise.laedtNeu)) ||
+              (feiertage.status === "ok" && Boolean(feiertage.laedtNeu))
+            }
+            onClick={() => {
+              preise.neuLaden();
+              feiertage.neuLaden();
+            }}
+          >
+            Neu laden
+          </button>
+        ) : null}
+      </div>
+      {(preise.status === "ok" && preise.neuLadenFehler) ||
+      (feiertage.status === "ok" && feiertage.neuLadenFehler) ? (
+        <p className="muted small" role="status">
+          Neu laden fehlgeschlagen – zwischengespeicherte Daten bleiben aktiv.
+        </p>
+      ) : null}
 
       <Planstillstand
         bundesland={bundesland}

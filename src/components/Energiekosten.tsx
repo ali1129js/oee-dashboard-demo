@@ -1,6 +1,12 @@
 import { useAbruf } from "@/hooks/useAbruf";
 import { formatDeDatum, formatIsoDatum, parseDeDatum } from "@/lib/historie";
-import { energiekostenEur, formatEur, ladePreise, mittelPreis } from "@/lib/marktdaten";
+import {
+  energiekostenEur,
+  formatAbrufDatum,
+  formatEur,
+  ladePreise,
+  mittelPreis,
+} from "@/lib/marktdaten";
 
 type Props = {
   /** German demo date, e.g. 19.11.2026 */
@@ -25,9 +31,11 @@ function naechsterTag(datum: string): string {
 export function Energiekosten({ datum, startMin, endMin, laufMin, lastKw }: Props) {
   const iso = formatIsoDatum(parseDeDatum(datum));
   const bis = endMin > 1440 ? naechsterTag(datum) : iso;
-  const abruf = useAbruf(`${iso}.${bis}`, () => ladePreise(iso, bis));
+  const abruf = useAbruf(`${iso}.${bis}`, (opt) => ladePreise(iso, bis, opt));
   const preis =
     abruf.status === "ok" ? mittelPreis(abruf.daten, iso, startMin, endMin) : null;
+  const laedt =
+    abruf.status === "laedt" || (abruf.status === "ok" && Boolean(abruf.laedtNeu));
 
   return (
     <section className="card energie-card" aria-label="Energiekosten der Schicht">
@@ -62,10 +70,28 @@ export function Energiekosten({ datum, startMin, endMin, laufMin, lastKw }: Prop
           </div>
         </dl>
       )}
-      <p className="muted small">
-        Die Preise sind echte öffentliche Marktdaten (Energy-Charts, Bundesnetzagentur |
-        SMARD.de, CC BY 4.0). Die Anlage und ihre Last sind erfunden.
-      </p>
+      <div className="marktdaten-meta">
+        <p className="muted small">
+          Die Preise sind echte öffentliche Marktdaten (Energy-Charts, Bundesnetzagentur |
+          SMARD.de, CC BY 4.0). Die Anlage und ihre Last sind erfunden.
+          {abruf.status === "ok" && abruf.abgerufen
+            ? ` Stand: ${formatAbrufDatum(abruf.abgerufen)}.`
+            : ""}
+        </p>
+        <button
+          type="button"
+          className="btn btn--small"
+          onClick={abruf.neuLaden}
+          disabled={laedt}
+        >
+          Neu laden
+        </button>
+      </div>
+      {abruf.status === "ok" && abruf.neuLadenFehler ? (
+        <p className="muted small" role="status">
+          Neu laden fehlgeschlagen – zwischengespeicherte Daten bleiben aktiv.
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   berlinTagMinute,
   energiekostenEur,
+  formatAbrufDatum,
   ladeFeiertage,
   ladePreise,
   mittelPreis,
@@ -102,7 +103,11 @@ describe("Abruf mit Cache", () => {
       speicher: s,
       jetzt,
     });
-    expect(r).toEqual({ ok: true, daten: [{ unixSeconds: SECHS_UHR, eurProMwh: 123 }] });
+    expect(r).toEqual({
+      ok: true,
+      daten: [{ unixSeconds: SECHS_UHR, eurProMwh: 123 }],
+      abgerufen: "2026-12-17",
+    });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(String(fetchFn.mock.calls[0]![0])).toContain(
       "https://api.energy-charts.info/price?bzn=DE-LU&start=2026-11-19&end=2026-11-19"
@@ -188,7 +193,70 @@ describe("Abruf mit Cache", () => {
     expect(r).toEqual({
       ok: true,
       daten: [{ isoDatum: "2026-12-25", name: "1. Weihnachtstag" }],
+      abgerufen: "2026-12-17",
     });
     expect(String(fetchFn.mock.calls[0]![0])).toContain("subdivisionCode=DE-BE");
+  });
+
+  it("bypasses the cache when cacheUmgehen is set and updates the date", async () => {
+    const s = speicher();
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(antwort(gueltig))
+      .mockResolvedValueOnce(antwort({ unix_seconds: [SECHS_UHR], price: [250] }));
+    const erste = await ladePreise("2026-11-19", "2026-11-19", {
+      fetchFn,
+      speicher: s,
+      jetzt,
+    });
+    expect(erste).toEqual({
+      ok: true,
+      daten: [{ unixSeconds: SECHS_UHR, eurProMwh: 123 }],
+      abgerufen: "2026-12-17",
+    });
+
+    const naechsterTag = new Date(Date.UTC(2026, 11, 18, 9, 0));
+    const frisch = await ladePreise("2026-11-19", "2026-11-19", {
+      fetchFn,
+      speicher: s,
+      jetzt: naechsterTag,
+      cacheUmgehen: true,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(frisch).toEqual({
+      ok: true,
+      daten: [{ unixSeconds: SECHS_UHR, eurProMwh: 250 }],
+      abgerufen: "2026-12-18",
+    });
+  });
+
+  it("keeps the cached copy when cacheUmgehen fails", async () => {
+    const s = speicher();
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(antwort(gueltig))
+      .mockRejectedValueOnce(new Error("offline"));
+    await ladePreise("2026-11-19", "2026-11-19", { fetchFn, speicher: s, jetzt });
+
+    const r = await ladePreise("2026-11-19", "2026-11-19", {
+      fetchFn,
+      speicher: s,
+      jetzt: new Date(Date.UTC(2026, 11, 18, 9, 0)),
+      cacheUmgehen: true,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(r).toEqual({
+      ok: true,
+      daten: [{ unixSeconds: SECHS_UHR, eurProMwh: 123 }],
+      abgerufen: "2026-12-17",
+      neuLadenFehlgeschlagen: true,
+    });
+    const gespeichert = JSON.parse([...s.daten.values()][0]!);
+    expect(gespeichert.abgerufen).toBe("2026-12-17");
+  });
+
+  it("formats ISO dates as dd.mm.yyyy", () => {
+    expect(formatAbrufDatum("2026-12-21")).toBe("21.12.2026");
+    expect(formatAbrufDatum("invalid")).toBe("invalid");
   });
 });
