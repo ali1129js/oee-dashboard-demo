@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { SimBanner } from "@/components/SimBanner";
 import type { Speed } from "@/hooks/useSimulationClock";
 import {
@@ -10,6 +10,11 @@ import {
   type EinstellungenFormular,
   type FormularFehler,
 } from "@/lib/einstellungen";
+import {
+  downloadEinstellungenBackup,
+  parseEinstellungenBackup,
+  readBackupFileText,
+} from "@/lib/einstellungenBackup";
 import { BUNDESLAENDER, BUNDESLAND_NAME } from "@/lib/marktdaten";
 
 const TEMPO_LABEL: Record<Speed, string> = {
@@ -31,6 +36,8 @@ export function Einstellungen({ einstellungen, onSave, onReset }: Props) {
   );
   const [errors, setErrors] = useState<FormularFehler>({});
   const [hinweis, setHinweis] = useState<string | null>(null);
+  const [importFehler, setImportFehler] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
 
   useEffect(() => {
@@ -41,6 +48,7 @@ export function Einstellungen({ einstellungen, onSave, onReset }: Props) {
   function updateForm(next: EinstellungenFormular) {
     setForm(next);
     setHinweis(null);
+    setImportFehler(null);
     const parsed = formularZuEinstellungen(next);
     setErrors(parsed.ok ? {} : parsed.errors);
   }
@@ -233,9 +241,56 @@ export function Einstellungen({ einstellungen, onSave, onReset }: Props) {
           <button type="button" className="btn" onClick={handleReset}>
             Zurück auf Demo
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => downloadEinstellungenBackup(einstellungen)}
+          >
+            Backup exportieren
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Backup importieren
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            aria-label="Backup-Datei auswählen"
+            className="sr-only"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              void readBackupFileText(file).then((text) => {
+                const res = parseEinstellungenBackup(text);
+                if (!res.ok) {
+                  setImportFehler(res.error);
+                  setHinweis(null);
+                  return;
+                }
+                setImportFehler(null);
+                setErrors({});
+                onSave(res.einstellungen);
+                setHinweis(
+                  res.migratedFrom !== undefined
+                    ? `Backup (Version ${res.migratedFrom}) migriert und übernommen.`
+                    : "Backup erfolgreich importiert und übernommen."
+                );
+              });
+            }}
+          />
           {hinweis ? (
             <p className="einstellungen-saved" role="status">
               {hinweis}
+            </p>
+          ) : null}
+          {importFehler ? (
+            <p className="einstellungen-error" role="alert">
+              {importFehler}
             </p>
           ) : null}
         </div>
