@@ -46,5 +46,8 @@
     "typescript-eslint": "^8.71.1",
     "vite": "^7.3.8",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "parse5": "^8.1.1"
   }
 }
