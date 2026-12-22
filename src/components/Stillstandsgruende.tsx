@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { downloadStillstandCsv } from "@/lib/stillstandCsv";
 import type { StillstandSumme } from "@/lib/types";
 import { colors, type ThemeName } from "@/theme/colors";
 
@@ -43,6 +44,14 @@ export function Stillstandsgruende({ rows, theme }: Props) {
     <section className="card stillstand-card" aria-label="Stillstandsgründe">
       <header className="card__head">
         <h2>Stillstandsgründe</h2>
+        <button
+          type="button"
+          className="btn stillstand-csv-btn"
+          disabled={rows.length === 0}
+          onClick={() => downloadStillstandCsv(rows)}
+        >
+          CSV herunterladen
+        </button>
         <p className="legend">
           <span className="legend__swatch" style={{ background: c.bar }} />
           Dauer (min)
