@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { useEinstellungen } from "@/hooks/useEinstellungen";
 import { useHashPage } from "@/hooks/useHashPage";
 import { useMotion } from "@/hooks/useMotion";
-import { useSimulationClock } from "@/hooks/useSimulationClock";
+import { useSimulationClock, type Speed } from "@/hooks/useSimulationClock";
 import { useTheme } from "@/hooks/useTheme";
 import type { Einstellungen as EinstellungenWert } from "@/lib/einstellungen";
+import { PAGE_IDS } from "@/lib/navigation";
 import { SCHICHTEN, schichtDemoNowMin, type SchichtId } from "@/lib/types";
 import { Einstellungen } from "@/pages/Einstellungen";
 import { Historie } from "@/pages/Historie";
@@ -24,7 +25,53 @@ export function App() {
     fenster.startMin,
     fenster.endMin
   );
-  const { page } = useHashPage();
+  const { page, setPage } = useHashPage();
+  const lastSpeedRef = useRef<Speed>(
+    einstellungen.defaultSpeed === 0 ? 1 : einstellungen.defaultSpeed
+  );
+
+  useEffect(() => {
+    if (clock.speed !== 0) {
+      lastSpeedRef.current = clock.speed;
+    }
+  }, [clock.speed]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey)
+        return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          tag === "BUTTON" ||
+          tag === "A" ||
+          tag === "SUMMARY" ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"]') !== null
+        ) {
+          return;
+        }
+      }
+      if (event.key === " ") {
+        event.preventDefault();
+        clock.setSpeed(clock.speed === 0 ? lastSpeedRef.current : 0);
+        return;
+      }
+      if (/^[1-4]$/.test(event.key)) {
+        const nextPage = PAGE_IDS[Number(event.key) - 1];
+        if (nextPage) {
+          event.preventDefault();
+          setPage(nextPage);
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [clock, setPage]);
 
   function handleSave(next: EinstellungenWert) {
     const tempoNeu = next.defaultSpeed !== einstellungen.defaultSpeed;
