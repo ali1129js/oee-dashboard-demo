@@ -16,6 +16,11 @@ import { OeeChart } from "@/components/OeeChart";
 import { SimBanner } from "@/components/SimBanner";
 import { Stillstandsgruende } from "@/components/Stillstandsgruende";
 import { buildHistorieCsv, downloadCsv, historieCsvFilename } from "@/lib/csvExport";
+import {
+  buildHistorieMarkdown,
+  downloadMarkdown,
+  historieMarkdownFilename,
+} from "@/lib/historieMarkdown";
 import { baueHistorie, type HistorienSchicht } from "@/lib/historie";
 import { DEMO_DATUM, type SchichtZiel } from "@/lib/types";
 import { alsProzent } from "@/lib/oee";
@@ -172,6 +177,18 @@ export function Historie({
                 }
               >
                 CSV exportieren
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  downloadMarkdown(
+                    historieMarkdownFilename(DEMO_DATUM),
+                    buildHistorieMarkdown({ historie, feiertagsName, energieFuer })
+                  )
+                }
+              >
+                Download .md
               </button>
             </div>
             <div className="historie-table-wrap">
