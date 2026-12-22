@@ -113,6 +113,13 @@ export function AppHeader({
               onChange={onMotion}
               reducedMotion={reducedMotion}
             />
+            <button
+              type="button"
+              className="btn print-btn"
+              onClick={() => window.print()}
+            >
+              Drucken
+            </button>
           </div>
         </div>
       </div>

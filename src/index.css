@@ -800,3 +800,48 @@ input {
   margin: 0;
   flex: 1 1 240px;
 }
+
+@media print {
+  :root,
+  [data-theme] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --text: #111827;
+    --muted: #4b5563;
+    --border: #d1d5db;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .tempo,
+  .sim-banner,
+  .motion-toggle,
+  .theme-tools,
+  .nav,
+  .print-btn,
+  .skip-link,
+  .segmented,
+  button.btn {
+    display: none !important;
+  }
+
+  .topbar {
+    position: static !important;
+    background: #ffffff !important;
+    border-bottom: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+  }
+
+  .kpi,
+  .card,
+  .chart {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    border-color: #d1d5db !important;
+  }
+}
