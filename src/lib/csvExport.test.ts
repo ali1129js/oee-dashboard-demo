@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { buildShiftPlan, snapshotAt } from "./simulation";
-import { CSV_HEADER, buildShiftCsv, shiftCsvFilename, stopsBisJetzt } from "./csvExport";
+import {
+  CSV_HEADER,
+  HISTORIE_CSV_COLUMNS,
+  HISTORIE_CSV_HEADER,
+  buildHistorieCsv,
+  buildShiftCsv,
+  historieCsvFilename,
+  shiftCsvFilename,
+  stopsBisJetzt,
+} from "./csvExport";
+import { baueHistorie } from "./historie";
 import { DEMO_DATUM, DEMO_NOW_MIN, DEMO_SEED, SCHICHTEN } from "./types";
 
 function csvBody(text: string): string[] {
@@ -89,5 +99,36 @@ describe("buildShiftCsv", () => {
     });
     expect(quoted).toContain('"date,with,comma"');
     expect(quoted).toContain('"15:00, Mitte"');
+  });
+});
+
+describe("historieCsvFilename (OEE-17)", () => {
+  it("builds a dated historie filename for Linie 3", () => {
+    expect(historieCsvFilename()).toBe(`linie-3-demo-historie-${DEMO_DATUM}.csv`);
+    expect(historieCsvFilename("20.11.2026")).toBe(
+      "linie-3-demo-historie-20.11.2026.csv"
+    );
+  });
+});
+
+describe("buildHistorieCsv (OEE-17)", () => {
+  it("exports header and one row per historical shift with UTF-8 BOM", () => {
+    const serie = baueHistorie({ seed: DEMO_SEED });
+    const raw = buildHistorieCsv({
+      historie: serie,
+      feiertagsName: new Map([[serie[0]!.isoDatum, "Tag der Einheit"]]),
+      energieFuer: (s) => (s.isoDatum === serie[1]!.isoDatum ? 123.4 : null),
+    });
+    expect(raw.startsWith("\uFEFF")).toBe(true);
+    const lines = csvBody(raw);
+    expect(lines[0]).toBe(HISTORIE_CSV_HEADER);
+    expect(lines[0]!.split(",")).toEqual([...HISTORIE_CSV_COLUMNS]);
+    expect(lines).toHaveLength(serie.length + 1);
+    expect(lines[1]).toContain(
+      '"Feiertag (Tag der Einheit): geplanter Stillstand, nicht in der OEE"'
+    );
+    expect(lines[2]).toContain(`${serie[1]!.datum},Früh,`);
+    expect(lines[2]).toContain(String(serie[1]!.snapshot.totalUnits));
+    expect(lines[2]).toContain("123,40");
   });
 });

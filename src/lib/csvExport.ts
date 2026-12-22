@@ -1,3 +1,6 @@
+import type { HistorienSchicht } from "./historie";
+import { formatEur } from "./marktdaten";
+import { alsProzent } from "./oee";
 import { formatUhrzeit } from "./zeit";
 import {
   DEMO_DATUM,
@@ -119,6 +122,73 @@ export function buildShiftCsv({
         "",
         "",
         "",
+      ])
+    );
+  }
+
+  return `\uFEFF${rows.join("\n")}\n`;
+}
+
+export const HISTORIE_CSV_COLUMNS = [
+  "Datum",
+  "Schicht",
+  "Verfügbarkeit",
+  "Leistung",
+  "Qualität",
+  "OEE",
+  "Stück",
+  "Energie (geschätzt)",
+] as const;
+
+export const HISTORIE_CSV_HEADER = HISTORIE_CSV_COLUMNS.join(",");
+
+export type CsvHistorieInput = {
+  historie: readonly HistorienSchicht[];
+  feiertagsName?: ReadonlyMap<string, string>;
+  energieFuer?: (schicht: HistorienSchicht) => number | null;
+};
+
+export function historieCsvFilename(datum: string = DEMO_DATUM): string {
+  const slug = LINIE_NAME.toLowerCase().replaceAll(" ", "-");
+  return `${slug}-historie-${datum}.csv`;
+}
+
+export function buildHistorieCsv({
+  historie,
+  feiertagsName = new Map(),
+  energieFuer = () => null,
+}: CsvHistorieInput): string {
+  const rows: string[] = [HISTORIE_CSV_HEADER];
+
+  for (const schicht of historie) {
+    const feiertag = feiertagsName.get(schicht.isoDatum);
+    if (feiertag) {
+      rows.push(
+        csvRow([
+          schicht.datum,
+          `Feiertag (${feiertag}): geplanter Stillstand, nicht in der OEE`,
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+        ])
+      );
+      continue;
+    }
+
+    const energie = energieFuer(schicht);
+    rows.push(
+      csvRow([
+        schicht.datum,
+        "Früh",
+        `${alsProzent(schicht.kpis.verfuegbarkeit)}%`,
+        `${alsProzent(schicht.kpis.leistung)}%`,
+        `${alsProzent(schicht.kpis.qualitaet)}%`,
+        `${alsProzent(schicht.kpis.oee)}%`,
+        schicht.snapshot.totalUnits,
+        energie === null ? "–" : formatEur(energie),
       ])
     );
   }

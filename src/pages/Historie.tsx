@@ -15,6 +15,7 @@ import { KpiKachel } from "@/components/KpiKachel";
 import { OeeChart } from "@/components/OeeChart";
 import { SimBanner } from "@/components/SimBanner";
 import { Stillstandsgruende } from "@/components/Stillstandsgruende";
+import { buildHistorieCsv, downloadCsv, historieCsvFilename } from "@/lib/csvExport";
 import { baueHistorie, type HistorienSchicht } from "@/lib/historie";
 import { DEMO_DATUM, type SchichtZiel } from "@/lib/types";
 import { alsProzent } from "@/lib/oee";
@@ -159,6 +160,20 @@ export function Historie({
           </section>
 
           <section className="card" aria-label="Tabelle der vergangenen Schichten">
+            <div className="export-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  downloadCsv(
+                    historieCsvFilename(DEMO_DATUM),
+                    buildHistorieCsv({ historie, feiertagsName, energieFuer })
+                  )
+                }
+              >
+                CSV exportieren
+              </button>
+            </div>
             <div className="historie-table-wrap">
               <table className="historie-table">
                 <thead>

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { HISTORIE_CSV_COLUMNS } from "@/lib/csvExport";
 import { baueHistorie } from "@/lib/historie";
 import { alsProzent } from "@/lib/oee";
 import { DEMO_DATUM, DEMO_NOW_MIN, DEMO_SEED, SHIFT_START_MIN } from "@/lib/types";
@@ -114,6 +115,52 @@ describe("Historie page", () => {
       const zeile = zeileMitDatum(tabelle(), schicht.datum);
       expect(zeile).toHaveTextContent(`${alsProzent(schicht.kpis.oee)}%`);
       expect(zeile).toHaveTextContent(String(schicht.snapshot.totalUnits));
+    }
+  });
+
+  it("exports Historie CSV whose columns match the table headers (OEE-17)", async () => {
+    const user = userEvent.setup();
+    const serie = baueHistorie();
+    let capturedBlob: Blob | null = null;
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      capturedBlob = blob;
+      return "blob:historie-test";
+    });
+    URL.revokeObjectURL = vi.fn();
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    try {
+      render(<Historie theme={THEME} serie={serie} />);
+      const headerCells = within(
+        screen.getByLabelText("Tabelle der vergangenen Schichten")
+      )
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent?.trim() ?? "")
+        .filter((text) => text !== "Kennzahlen öffnen");
+      expect([...HISTORIE_CSV_COLUMNS]).toEqual(headerCells);
+
+      await user.click(screen.getByRole("button", { name: "CSV exportieren" }));
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(capturedBlob).not.toBeNull();
+      const text = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ""));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(capturedBlob!);
+      });
+      const headerLine = text
+        .replace(/^\uFEFF/, "")
+        .trimEnd()
+        .split("\n")[0];
+      expect(headerLine?.split(",")).toEqual(headerCells);
+    } finally {
+      clickSpy.mockRestore();
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
     }
   });
 });
