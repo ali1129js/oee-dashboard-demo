@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Anlagenstatus } from "@/components/Anlagenstatus";
 import { Energiekosten } from "@/components/Energiekosten";
 import { KpiKachel } from "@/components/KpiKachel";
@@ -8,6 +8,7 @@ import { Stillstandsgruende } from "@/components/Stillstandsgruende";
 import { TempoSteuerung } from "@/components/TempoSteuerung";
 import type { Speed } from "@/hooks/useSimulationClock";
 import { buildShiftCsv, downloadCsv, shiftCsvFilename } from "@/lib/csvExport";
+import { copyKpiSummary, formatKpiSummary } from "@/lib/kpiSummaryText";
 import { LAST_KW_STANDARD } from "@/lib/einstellungen";
 import { buildShiftPlan, snapshotAt } from "@/lib/simulation";
 import {
@@ -46,6 +47,29 @@ export function Uebersicht({
   const plan = useMemo(() => buildShiftPlan(seed, schichtId), [seed, schichtId]);
   const snap = useMemo(() => snapshotAt(plan, nowMin, ziel), [plan, nowMin, ziel]);
   const c = colors[theme];
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function handleCopySummary() {
+    const text = formatKpiSummary({
+      datum: DEMO_DATUM,
+      schichtId,
+      nowMin: snap.nowMin,
+      kpis: snap.kpis,
+    });
+    const ok = await copyKpiSummary(text);
+    if (ok) {
+      setCopied(true);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 2000);
+    }
+  }
 
   return (
     <main id="inhalt" className="page">
@@ -69,6 +93,12 @@ export function Uebersicht({
         >
           CSV exportieren
         </button>
+        <button type="button" className="btn" onClick={() => void handleCopySummary()}>
+          KPI-Zusammenfassung kopieren
+        </button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {copied ? "Kopiert" : ""}
+        </span>
       </div>
 
       <section className="kpi-grid" aria-label="Kennzahlen der Schicht">
