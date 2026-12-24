@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SimBanner } from "@/components/SimBanner";
 import { TempoSteuerung } from "@/components/TempoSteuerung";
 import type { Speed } from "@/hooks/useSimulationClock";
@@ -10,6 +10,7 @@ import {
   type LinienSnapshot,
 } from "@/lib/linien";
 import { downloadLinienCsv } from "@/lib/linienCsv";
+import { buildLinienMarkdown, copyLinienMarkdown } from "@/lib/linienMarkdown";
 import { alsProzent } from "@/lib/oee";
 import { DEMO_SEED, STATUS_LABEL, type SchichtId, type SchichtZiel } from "@/lib/types";
 
@@ -40,6 +41,26 @@ export function Linienuebersicht({
     () => vergleicheLinien(plaene, nowMin, ziel),
     [plaene, nowMin, ziel]
   );
+  // OEE-31: copy state for the Markdown button.
+  const [mdCopyState, setMdCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const mdCopyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (mdCopyTimer.current !== null) window.clearTimeout(mdCopyTimer.current);
+    };
+  }, []);
+
+  async function handleCopyMarkdown() {
+    const ok = await copyLinienMarkdown(
+      buildLinienMarkdown(vergleich.linien, vergleich.durchschnittOee)
+    );
+    if (mdCopyTimer.current !== null) window.clearTimeout(mdCopyTimer.current);
+    setMdCopyState(ok ? "copied" : "failed");
+    if (ok) {
+      mdCopyTimer.current = window.setTimeout(() => setMdCopyState("idle"), 2000);
+    }
+  }
 
   return (
     <main id="inhalt" className="page">
@@ -59,6 +80,26 @@ export function Linienuebersicht({
         >
           CSV herunterladen
         </button>
+        <button
+          type="button"
+          className="btn linien-md-btn"
+          disabled={vergleich.linien.length === 0}
+          onClick={() => void handleCopyMarkdown()}
+        >
+          {mdCopyState === "copied" ? "Kopiert" : "Als Markdown kopieren"}
+        </button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {mdCopyState === "copied"
+            ? "Linienübersicht als Markdown kopiert"
+            : mdCopyState === "failed"
+              ? "Kopieren fehlgeschlagen"
+              : ""}
+        </span>
+        {mdCopyState === "failed" && (
+          <span className="copy-failed" aria-hidden="true">
+            Kopieren fehlgeschlagen
+          </span>
+        )}
       </header>
 
       <section className="plant-summary" aria-label="Vergleich der Linien">
