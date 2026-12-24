@@ -22,7 +22,8 @@ import {
   historieMarkdownFilename,
 } from "@/lib/historieMarkdown";
 import { baueHistorie, type HistorienSchicht } from "@/lib/historie";
-import { DEMO_DATUM, type SchichtZiel } from "@/lib/types";
+import { historieSummary, oeeProzent1 } from "@/lib/historieSummary";
+import { DEMO_DATUM, SCHICHT_ZIEL, type SchichtZiel } from "@/lib/types";
 import { alsProzent } from "@/lib/oee";
 import { colors, type ThemeName } from "@/theme/colors";
 import {
@@ -88,6 +89,11 @@ export function Historie({
     gezaehlt.find((s) => s.isoDatum === newestIso) ??
     null;
   const c = colors[theme];
+  const zusammenfassung = historieSummary(
+    historie,
+    feiertagsName,
+    (ziel ?? SCHICHT_ZIEL).oee
+  );
   const chartData = historie.map((s) => ({
     isoDatum: s.isoDatum,
     datum: s.datum,
@@ -162,6 +168,51 @@ export function Historie({
                 </LineChart>
               </ResponsiveContainer>
             </div>
+          </section>
+
+          <section
+            className="card historie-summary"
+            aria-labelledby="historie-summary-title"
+            data-testid="historie-summary"
+          >
+            <header className="card__head">
+              <h2 id="historie-summary-title">Zusammenfassung der Historie</h2>
+              <p className="muted small">Feiertage zählen nicht mit, wie im Diagramm</p>
+            </header>
+            {zusammenfassung ? (
+              <dl className="plant-summary">
+                <div>
+                  <dt className="plant-summary__label">Ø OEE</dt>
+                  <dd className="plant-summary__value" data-testid="historie-avg-oee">
+                    {oeeProzent1(zusammenfassung.durchschnittOee)} %
+                  </dd>
+                </div>
+                <div>
+                  <dt className="plant-summary__label">Beste Schicht</dt>
+                  <dd className="plant-summary__value" data-testid="historie-best">
+                    {zusammenfassung.beste.datum} ·{" "}
+                    {oeeProzent1(zusammenfassung.beste.kpis.oee)} %
+                  </dd>
+                </div>
+                <div>
+                  <dt className="plant-summary__label">Schwächste Schicht</dt>
+                  <dd className="plant-summary__value" data-testid="historie-worst">
+                    {zusammenfassung.schlechteste.datum} ·{" "}
+                    {oeeProzent1(zusammenfassung.schlechteste.kpis.oee)} %
+                  </dd>
+                </div>
+                <div>
+                  <dt className="plant-summary__label">
+                    Schichtziel erreicht ({oeeProzent1(zusammenfassung.zielOee)} %)
+                  </dt>
+                  <dd className="plant-summary__value" data-testid="historie-goal">
+                    {zusammenfassung.zielErreicht} von {zusammenfassung.anzahl} Schichten
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="muted">Keine Schicht zum Zusammenfassen.</p>
+            )}
           </section>
 
           <section className="card" aria-label="Tabelle der vergangenen Schichten">
