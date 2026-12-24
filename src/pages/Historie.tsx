@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Planstillstand } from "@/components/Planstillstand";
 import { useAbruf } from "@/hooks/useAbruf";
 import { LAST_KW_STANDARD } from "@/lib/einstellungen";
@@ -18,6 +18,7 @@ import { Stillstandsgruende } from "@/components/Stillstandsgruende";
 import { buildHistorieCsv, downloadCsv, historieCsvFilename } from "@/lib/csvExport";
 import {
   buildHistorieMarkdown,
+  copyHistorieMarkdown,
   downloadMarkdown,
   historieMarkdownFilename,
 } from "@/lib/historieMarkdown";
@@ -83,6 +84,26 @@ export function Historie({
   };
   const gezaehlt = historie.filter((s) => !feiertagsName.has(s.isoDatum));
   const newestIso = gezaehlt.at(-1)?.isoDatum ?? null;
+  const [mdCopyState, setMdCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const mdCopyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (mdCopyTimer.current !== null) window.clearTimeout(mdCopyTimer.current);
+    };
+  }, []);
+
+  async function handleCopyMarkdown() {
+    const ok = await copyHistorieMarkdown(
+      buildHistorieMarkdown({ historie, feiertagsName, energieFuer })
+    );
+    if (mdCopyTimer.current !== null) window.clearTimeout(mdCopyTimer.current);
+    setMdCopyState(ok ? "copied" : "failed");
+    if (ok) {
+      mdCopyTimer.current = window.setTimeout(() => setMdCopyState("idle"), 2000);
+    }
+  }
+
   const [auswahlIso, setAuswahlIso] = useState<string | null>(null);
   const ausgewaehlt =
     gezaehlt.find((s) => s.isoDatum === auswahlIso) ??
@@ -241,6 +262,25 @@ export function Historie({
               >
                 Download .md
               </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void handleCopyMarkdown()}
+              >
+                {mdCopyState === "copied" ? "Kopiert" : "Als Markdown kopieren"}
+              </button>
+              <span className="sr-only" role="status" aria-live="polite">
+                {mdCopyState === "copied"
+                  ? "Historie als Markdown kopiert"
+                  : mdCopyState === "failed"
+                    ? "Kopieren fehlgeschlagen"
+                    : ""}
+              </span>
+              {mdCopyState === "failed" && (
+                <span className="copy-failed" aria-hidden="true">
+                  Kopieren fehlgeschlagen
+                </span>
+              )}
             </div>
             <div className="historie-table-wrap">
               <table className="historie-table">

@@ -845,3 +845,9 @@ input {
     border-color: #d1d5db !important;
   }
 }
+
+/* OEE-29: short note when copying the Historie Markdown fails */
+.copy-failed {
+  align-self: center;
+  font-size: 0.85rem;
+}

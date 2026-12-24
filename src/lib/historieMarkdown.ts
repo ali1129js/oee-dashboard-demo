@@ -61,3 +61,16 @@ export function downloadMarkdown(filename: string, content: string): void {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/** Copies the Historie Markdown to the clipboard. Returns false if the clipboard is unavailable or refuses. */
+export async function copyHistorieMarkdown(text: string): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+    return false;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
