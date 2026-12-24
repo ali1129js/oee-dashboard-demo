@@ -1,5 +1,6 @@
 import { alsProzent, type Kennzahlen } from "@/lib/oee";
-import { schichtNameLang, type SchichtId } from "@/lib/types";
+import { DEMO_DATUM, schichtNameLang, type SchichtId } from "@/lib/types";
+import { downloadMarkdown } from "@/lib/historieMarkdown";
 import { formatUhrzeit } from "@/lib/zeit";
 
 export type KpiSummaryInput = {
@@ -36,4 +37,21 @@ export async function copyKpiSummary(text: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** OEE-30: file name for the KPI summary Markdown download. */
+export function kpiSummaryMarkdownFilename(
+  schichtId: SchichtId,
+  datum: string = DEMO_DATUM
+): string {
+  return "oee-kpi-" + schichtId + "-" + datum + ".md";
+}
+
+/** OEE-30: saves the KPI summary text (from formatKpiSummary) as oee-kpi-{schicht}-{datum}.md. */
+export function downloadKpiSummaryMarkdown(
+  schichtId: SchichtId,
+  text: string,
+  datum: string = DEMO_DATUM
+): void {
+  downloadMarkdown(kpiSummaryMarkdownFilename(schichtId, datum), text);
 }

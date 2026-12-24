@@ -8,7 +8,11 @@ import { Stillstandsgruende } from "@/components/Stillstandsgruende";
 import { TempoSteuerung } from "@/components/TempoSteuerung";
 import type { Speed } from "@/hooks/useSimulationClock";
 import { buildShiftCsv, downloadCsv, shiftCsvFilename } from "@/lib/csvExport";
-import { copyKpiSummary, formatKpiSummary } from "@/lib/kpiSummaryText";
+import {
+  copyKpiSummary,
+  downloadKpiSummaryMarkdown,
+  formatKpiSummary,
+} from "@/lib/kpiSummaryText";
 import { LAST_KW_STANDARD } from "@/lib/einstellungen";
 import { buildShiftPlan, snapshotAt } from "@/lib/simulation";
 import {
@@ -49,20 +53,36 @@ export function Uebersicht({
   const c = colors[theme];
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
+  const downloadTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (downloadTimerRef.current !== null)
+        window.clearTimeout(downloadTimerRef.current);
     };
   }, []);
 
-  async function handleCopySummary() {
-    const text = formatKpiSummary({
+  function summaryText(): string {
+    return formatKpiSummary({
       datum: DEMO_DATUM,
       schichtId,
       nowMin: snap.nowMin,
       kpis: snap.kpis,
     });
+  }
+
+  // OEE-30: save the same text the copy button copies as oee-kpi-{schicht}-{datum}.md.
+  function handleDownloadSummary() {
+    downloadKpiSummaryMarkdown(schichtId, summaryText(), DEMO_DATUM);
+    setDownloaded(true);
+    if (downloadTimerRef.current !== null) window.clearTimeout(downloadTimerRef.current);
+    downloadTimerRef.current = window.setTimeout(() => setDownloaded(false), 2000);
+  }
+
+  async function handleCopySummary() {
+    const text = summaryText();
     const ok = await copyKpiSummary(text);
     if (ok) {
       setCopied(true);
@@ -96,8 +116,11 @@ export function Uebersicht({
         <button type="button" className="btn" onClick={() => void handleCopySummary()}>
           KPI-Zusammenfassung kopieren
         </button>
+        <button type="button" className="btn" onClick={handleDownloadSummary}>
+          KPI-Zusammenfassung als .md
+        </button>
         <span className="sr-only" role="status" aria-live="polite">
-          {copied ? "Kopiert" : ""}
+          {downloaded ? "Heruntergeladen" : copied ? "Kopiert" : ""}
         </span>
       </div>
 
