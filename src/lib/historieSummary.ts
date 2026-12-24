@@ -52,3 +52,17 @@ export function oeeProzent1(anteil: number): string {
     maximumFractionDigits: 1,
   });
 }
+
+/**
+ * OEE-33: rows for the Historie table when "Nur unter Schichtziel" is on.
+ * Keeps only counted shifts (holidays left out, as in the summary) whose OEE is
+ * strictly below the Schichtziel OEE, so a shift that reaches the goal is not shown.
+ * Order stays the same as the input.
+ */
+export function schichtenUnterZiel(
+  historie: readonly HistorienSchicht[],
+  feiertagsName: ReadonlyMap<string, string>,
+  zielOee: number
+): HistorienSchicht[] {
+  return historie.filter((s) => !feiertagsName.has(s.isoDatum) && s.kpis.oee < zielOee);
+}

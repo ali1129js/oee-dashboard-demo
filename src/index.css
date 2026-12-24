@@ -851,3 +851,23 @@ input {
   align-self: center;
   font-size: 0.85rem;
 }
+
+/* OEE-33: filter checkbox and polite count above the Historie table. */
+.historie-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 4px 0 10px;
+}
+
+.historie-filter__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.historie-filter p {
+  margin: 0;
+}

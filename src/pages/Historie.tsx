@@ -23,7 +23,7 @@ import {
   historieMarkdownFilename,
 } from "@/lib/historieMarkdown";
 import { baueHistorie, type HistorienSchicht } from "@/lib/historie";
-import { historieSummary, oeeProzent1 } from "@/lib/historieSummary";
+import { historieSummary, oeeProzent1, schichtenUnterZiel } from "@/lib/historieSummary";
 import { DEMO_DATUM, SCHICHT_ZIEL, type SchichtZiel } from "@/lib/types";
 import { alsProzent } from "@/lib/oee";
 import { colors, type ThemeName } from "@/theme/colors";
@@ -105,10 +105,19 @@ export function Historie({
   }
 
   const [auswahlIso, setAuswahlIso] = useState<string | null>(null);
-  const ausgewaehlt =
-    gezaehlt.find((s) => s.isoDatum === auswahlIso) ??
-    gezaehlt.find((s) => s.isoDatum === newestIso) ??
-    null;
+  // OEE-33: "Nur unter Schichtziel" filter for the table only; not saved.
+  const [nurUnterZiel, setNurUnterZiel] = useState(false);
+  const zielOee = (ziel ?? SCHICHT_ZIEL).oee;
+  const unterZiel = schichtenUnterZiel(historie, feiertagsName, zielOee);
+  const tabellenZeilen = nurUnterZiel
+    ? historie.filter((s) => unterZiel.includes(s))
+    : historie;
+  const sichtbar = nurUnterZiel ? unterZiel : gezaehlt;
+  const gewaehlt = sichtbar.find((s) => s.isoDatum === auswahlIso);
+  const standard = nurUnterZiel
+    ? sichtbar[0]
+    : sichtbar.find((s) => s.isoDatum === newestIso);
+  const ausgewaehlt = gewaehlt ?? standard ?? null;
   const c = colors[theme];
   const zusammenfassung = historieSummary(
     historie,
@@ -282,6 +291,28 @@ export function Historie({
                 </span>
               )}
             </div>
+            <div className="historie-filter">
+              <label className="historie-filter__label">
+                <input
+                  type="checkbox"
+                  checked={nurUnterZiel}
+                  onChange={(e) => setNurUnterZiel(e.target.checked)}
+                />
+                Nur unter Schichtziel
+              </label>
+              <p
+                className="muted small"
+                aria-live="polite"
+                data-testid="historie-unter-ziel"
+              >
+                {nurUnterZiel
+                  ? unterZiel.length +
+                    " von " +
+                    gezaehlt.length +
+                    " Schichten unter dem Schichtziel"
+                  : ""}
+              </p>
+            </div>
             <div className="historie-table-wrap">
               <table className="historie-table">
                 <thead>
@@ -300,7 +331,7 @@ export function Historie({
                   </tr>
                 </thead>
                 <tbody>
-                  {historie.map((schicht) => {
+                  {tabellenZeilen.map((schicht) => {
                     const feiertag = feiertagsName.get(schicht.isoDatum);
                     if (feiertag) {
                       return (
