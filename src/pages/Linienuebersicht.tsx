@@ -9,6 +9,7 @@ import {
   vergleicheLinien,
   type LinienSnapshot,
 } from "@/lib/linien";
+import { downloadLinienCsv } from "@/lib/linienCsv";
 import { alsProzent } from "@/lib/oee";
 import { DEMO_SEED, STATUS_LABEL, type SchichtId, type SchichtZiel } from "@/lib/types";
 
@@ -50,6 +51,14 @@ export function Linienuebersicht({
         <p className="page-lead">
           Drei fiktive Linien von Northwind Pharma, zur gleichen Simulationszeit.
         </p>
+        <button
+          type="button"
+          className="btn linien-csv-btn"
+          disabled={vergleich.linien.length === 0}
+          onClick={() => downloadLinienCsv(vergleich.linien, schichtId)}
+        >
+          CSV herunterladen
+        </button>
       </header>
 
       <section className="plant-summary" aria-label="Vergleich der Linien">
