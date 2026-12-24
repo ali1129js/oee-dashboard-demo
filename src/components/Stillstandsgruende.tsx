@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -9,6 +9,10 @@ import {
   YAxis,
 } from "recharts";
 import { downloadStillstandCsv } from "@/lib/stillstandCsv";
+import {
+  buildStillstandMarkdown,
+  copyStillstandMarkdown,
+} from "@/lib/stillstandMarkdown";
 import type { StillstandSumme } from "@/lib/types";
 import { colors, type ThemeName } from "@/theme/colors";
 
@@ -32,6 +36,24 @@ function useNarrow(px = 600): boolean {
 export function Stillstandsgruende({ rows, theme }: Props) {
   const c = colors[theme];
   const narrow = useNarrow();
+  // OEE-32: copy state for the Markdown button.
+  const [mdCopyState, setMdCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const mdCopyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (mdCopyTimer.current !== null) window.clearTimeout(mdCopyTimer.current);
+    };
+  }, []);
+
+  async function handleCopyMarkdown() {
+    const ok = await copyStillstandMarkdown(buildStillstandMarkdown(rows));
+    if (mdCopyTimer.current !== null) window.clearTimeout(mdCopyTimer.current);
+    setMdCopyState(ok ? "copied" : "failed");
+    if (ok) {
+      mdCopyTimer.current = window.setTimeout(() => setMdCopyState("idle"), 2000);
+    }
+  }
   const data = rows.map((r) => ({
     ...r,
     name: r.reason,
@@ -52,6 +74,26 @@ export function Stillstandsgruende({ rows, theme }: Props) {
         >
           CSV herunterladen
         </button>
+        <button
+          type="button"
+          className="btn stillstand-md-btn"
+          disabled={rows.length === 0}
+          onClick={() => void handleCopyMarkdown()}
+        >
+          {mdCopyState === "copied" ? "Kopiert" : "Als Markdown kopieren"}
+        </button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {mdCopyState === "copied"
+            ? "Stillstandsgründe als Markdown kopiert"
+            : mdCopyState === "failed"
+              ? "Kopieren fehlgeschlagen"
+              : ""}
+        </span>
+        {mdCopyState === "failed" && (
+          <span className="copy-failed" aria-hidden="true">
+            Kopieren fehlgeschlagen
+          </span>
+        )}
         <p className="legend">
           <span className="legend__swatch" style={{ background: c.bar }} />
           Dauer (min)

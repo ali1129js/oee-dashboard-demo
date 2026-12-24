@@ -1,8 +1,16 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildHistorieMarkdown } from "@/lib/historieMarkdown";
 import { baueHistorie } from "@/lib/historie";
 import { Historie } from "@/pages/Historie";
+
+// OEE-32 added a second "Als Markdown kopieren" button on the Stillstandsgründe card,
+// so the Historie tests look up the Historie button inside .export-actions.
+function historieCopyButton(): HTMLElement {
+  const actions = document.querySelector<HTMLElement>(".export-actions");
+  if (!actions) throw new Error("export actions missing");
+  return within(actions).getByRole("button", { name: "Als Markdown kopieren" });
+}
 
 function stubClipboard(writeText: (text: string) => Promise<void>) {
   const spy = vi.fn(writeText);
@@ -56,7 +64,7 @@ describe("Historie: Als Markdown kopieren (OEE-29)", () => {
   it("shows the copy button next to Download .md", () => {
     render(<Historie theme="khaki" />);
     const download = screen.getByRole("button", { name: "Download .md" });
-    const copy = screen.getByRole("button", { name: "Als Markdown kopieren" });
+    const copy = historieCopyButton();
     expect(download.nextElementSibling).toBe(copy);
   });
 
@@ -68,7 +76,7 @@ describe("Historie: Als Markdown kopieren (OEE-29)", () => {
     expect(expected).toBe(buildHistorieMarkdown({ historie: baueHistorie() }));
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Als Markdown kopieren" }));
+      fireEvent.click(historieCopyButton());
     });
 
     expect(writeText).toHaveBeenCalledTimes(1);
@@ -85,7 +93,7 @@ describe("Historie: Als Markdown kopieren (OEE-29)", () => {
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    expect(screen.getByRole("button", { name: "Als Markdown kopieren" })).toBeTruthy();
+    expect(historieCopyButton()).toBeTruthy();
     expect(copyStatus().textContent).toBe("");
   });
 
@@ -95,9 +103,9 @@ describe("Historie: Als Markdown kopieren (OEE-29)", () => {
     });
     render(<Historie theme="khaki" />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Als Markdown kopieren" }));
+      fireEvent.click(historieCopyButton());
     });
-    expect(screen.getByRole("button", { name: "Als Markdown kopieren" })).toBeTruthy();
+    expect(historieCopyButton()).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kopiert" })).toBeNull();
     expect(document.querySelector(".copy-failed")?.textContent).toBe(
       "Kopieren fehlgeschlagen"
@@ -112,7 +120,7 @@ describe("Historie: Als Markdown kopieren (OEE-29)", () => {
     });
     render(<Historie theme="khaki" />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Als Markdown kopieren" }));
+      fireEvent.click(historieCopyButton());
     });
     expect(document.querySelector(".copy-failed")?.textContent).toBe(
       "Kopieren fehlgeschlagen"
